@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>График смен</title>
+<style>
+  :root {
+    --bg: #0d0f12;
+    --panel: #161a1f;
+    --border: #2a3038;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --accent: #ff3b30;
+    --shift-bg: #1e242c;
+    --shift-border: #ff3b30;
+    --day-hover: #232a33;
+    --modal-bg: #161a1f;
+    --modal-border: #3a424d;
+    --btn-bg: #232a33;
+    --btn-hover: #2f3844;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    min-height: 100%;
+  }
+
+  body { padding: 14px; }
+
+  .container { max-width: 100%; margin: 0 auto; }
+
+  .header-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  .month-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .nav-btn {
+    background: var(--btn-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .nav-btn:hover { background: var(--btn-hover); }
+
+  .settings-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .setting-item { display: flex; align-items: center; gap: 8px; }
+
+  .setting-label { color: var(--text-dim); font-size: 13px; }
+
+  .setting-input {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 6px 8px;
+    font-size: 14px;
+    width: 70px;
+    text-align: center;
+    outline: none;
+  }
+  .setting-input:focus { border-color: var(--accent); }
+
+  .setting-input.wide { width: 90px; }
+  .setting-input.date { width: 130px; }
+
+  .io-links { margin-left: auto; display: flex; gap: 14px; }
+
+  .io-link {
+    color: var(--text-dim);
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .io-link:hover { color: var(--text); }
+
+  .grid-scroll {
+    overflow-x: auto;
+    padding-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .cell {
+    flex: 1 0 58px;
+    max-width: 80px;
+    min-height: 90px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 6px 4px 4px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s, border-color 0.15s;
+    position: relative;
+  }
+  .cell:hover { background: var(--day-hover); }
+
+  .cell.shift { background: var(--shift-bg); border-color: var(--shift-border); }
+  .cell.weekend .day-num { color: var(--text-dim); }
+
+  .day-num { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+
+  .cross {
+    color: var(--accent);
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1;
+    margin: 2px 0;
+  }
+
+  .shift-time {
+    font-size: 10px;
+    color: var(--accent);
+    font-weight: 600;
+    margin-top: auto;
+  }
+
+  .note-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #3fb950;
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+  }
+  .overlay.active { display: flex; }
+
+  .modal {
+    background: var(--modal-bg);
+    border: 1px solid var(--modal-border);
+    border-radius: 10px;
+    padding: 18px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+  .modal-text { color: var(--text-dim); margin-bottom: 16px; font-size: 14px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+  .btn {
+    background: var(--btn-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 16px;
+    cursor: pointer;
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .btn:hover { background: var(--btn-hover); }
+  .btn.primary { border-color: #3fb950; color: #3fb950; }
+  .btn.primary:hover { background: rgba(63,185,80,0.12); }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .toggle-label { font-size: 14px; }
+
+  .switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    background: var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .switch.on { background: var(--accent); }
+
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s;
+  }
+  .switch.on::after { transform: translateX(20px); }
+
+  .note-textarea {
+    width: 100%;
+    min-height: 120px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 14px;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
+    margin-bottom: 12px;
+  }
+  .note-textarea:focus { border-color: var(--accent); }
+
+  @media (max-width: 600px) {
+    body { padding: 10px; }
+    .month-title { font-size: 18px; }
+    .cell { flex: 1 0 48px; min-height: 78px; }
+    .day-num { font-size: 14px; }
+    .cross { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header-row">
+    <button class="nav-btn" id="prevMonth">◀</button>
+    <div class="month-title" id="monthTitle">ДЕКАБРЬ</div>
+    <button class="nav-btn" id="nextMonth">▶</button>
+  </div>
+
+  <div class="settings-row">
+    <div class="setting-item">
+      <span class="setting-label">График:</span>
+      <input class="setting-input" id="scheduleInput" value="1/3" inputmode="text" title="Формат: смен/отдых">
+    </div>
+    <div class="setting-item">
+      <span class="setting-label">Время:</span>
+      <input class="setting-input wide" id="timeInput" value="10-10">
+    </div>
+    <div class="setting-item">
+      <span class="setting-label">Старт:</span>
+      <input class="setting-input date" id="cycleStartInput" type="text" placeholder="YYYY-MM-DD" title="Первый день смены, формат YYYY-MM-DD">
+    </div>
+    <div class="io-links">
+      <span class="io-link" id="exportBtn">Экспорт</span>
+      <span class="io-link" id="importBtn">Импорт</span>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+    </div>
+  </div>
+
+  <div class="grid-scroll">
+    <div class="grid" id="grid"></div>
+  </div>
+
+</div>
+
+<div class="overlay" id="confirmOverlay">
+  <div class="modal">
+    <div class="modal-title" id="confirmTitle">Поставить смену?</div>
+    <div class="modal-text" id="confirmText"></div>
+    <div class="modal-actions">
+      <button class="btn" id="confirmCancel">Отмена</button>
+      <button class="btn primary" id="confirmOk">Поставить</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="noteOverlay">
+  <div class="modal">
+    <div class="modal-title" id="noteTitle"></div>
+    <div class="toggle-row">
+      <span class="toggle-label">Смена</span>
+      <div class="switch on" id="shiftToggle"></div>
+    </div>
+    <textarea class="note-textarea" id="noteTextarea" placeholder="Заметки, ссылки, задачи..."></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="noteClose">Закрыть</button>
+      <button class="btn primary" id="noteSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // Безопасное хранилище (на iOS file:// localStorage может быть запрещён)
+  var memStore = {};
+  var storage = {
+    get: function(k) {
+      try { return localStorage.getItem(k); }
+      catch (e) { return memStore[k] || null; }
+    },
+    set: function(k, v) {
+      try { localStorage.setItem(k, v); }
+      catch (e) { memStore[k] = v; }
+    }
+  };
+
+  var STORAGE_KEY = 'shiftCalendar_v4';
+
+  var state = {
+    schedule: '1/3',
+    shiftTime: '10-10',
+    cycleStart: '2025-12-18', // дефолт: 18 декабря — первая смена
+    overrides: {},
+    notes: {},
+    viewYear: new Date().getFullYear(),
+    viewMonth: new Date().getMonth()
+  };
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function dateKey(y, m, d) {
+    return y + '-' + pad(m + 1) + '-' + pad(d);
+  }
+
+  function parseSchedule(str) {
+    var m = String(str).trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (!m) return null;
+    var work = parseInt(m[1], 10);
+    var rest = parseInt(m[2], 10);
+    if (work < 1 || rest < 1) return null;
+    return { work: work, rest: rest, cycle: work + rest };
+  }
+
+  // Парсим YYYY-MM-DD в локальную дату без времени
+  function parseDateKey(key) {
+    var p = String(key).split('-');
+    if (p.length !== 3) return null;
+    return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+  }
+
+  // Разница в днях: считаем через UTC-полночь, чтобы не было сдвигов
+  function daysDiff(a, b) {
+    var utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+    var utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+    return Math.round((utcA - utcB) / 86400000);
+  }
+
+  function isShiftBySchedule(y, m, d) {
+    var sched = parseSchedule(state.schedule);
+    if (!sched || !state.cycleStart) return false;
+    var start = parseDateKey(state.cycleStart);
+    if (!start) return false;
+    var cur = new Date(y, m, d);
+    var diff = daysDiff(cur, start);
+    // mod всегда >= 0
+    var mod = ((diff % sched.cycle) + sched.cycle) % sched.cycle;
+    // ВАЖНО: 0-й день цикла = смена (mod < work)
+    return mod < sched.work;
+  }
+
+  function isShift(y, m, d) {
+    var key = dateKey(y, m, d);
+    if (Object.prototype.hasOwnProperty.call(state.overrides, key)) {
+      return state.overrides[key];
+    }
+    return isShiftBySchedule(y, m, d);
+  }
+
+  function setOverride(y, m, d, value) {
+    var key = dateKey(y, m, d);
+    var bySched = isShiftBySchedule(y, m, d);
+    if (value === bySched) {
+      delete state.overrides[key];
+    } else {
+      state.overrides[key] = value;
+    }
+    saveState();
+  }
+
+  function saveState() {
+    var data = {
+      schedule: state.schedule,
+      shiftTime: state.shiftTime,
+      cycleStart: state.cycleStart,
+      overrides: state.overrides,
+      notes: state.notes
+    };
+    storage.set(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  function loadState() {
+    try {
+      var raw = storage.get(STORAGE_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (data.schedule) state.schedule = data.schedule;
+      if (data.shiftTime) state.shiftTime = data.shiftTime;
+      if (data.cycleStart) state.cycleStart = data.cycleStart;
+      if (data.overrides) state.overrides = data.overrides;
+      if (data.notes) state.notes = data.notes;
+    } catch (e) {
+      console.warn('Ошибка загрузки:', e);
+    }
+  }
+
+  var MONTHS = ['ЯНВАРЬ','ФЕВРАЛЬ','МАРТ','АПРЕЛЬ','МАЙ','ИЮНЬ',
+                'ИЮЛЬ','АВГУСТ','СЕНТЯБРЬ','ОКТЯБРЬ','НОЯБРЬ','ДЕКАБРЬ'];
+
+  var gridEl = document.getElementById('grid');
+  var monthTitleEl = document.getElementById('monthTitle');
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function(c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function render() {
+    monthTitleEl.textContent = MONTHS[state.viewMonth];
+
+    var year = state.viewYear;
+    var month = state.viewMonth;
+    var daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    gridEl.innerHTML = '';
+
+    for (var d = 1; d <= daysInMonth; d++) {
+      var cell = document.createElement('div');
+      cell.className = 'cell';
+
+      var dow = new Date(year, month, d).getDay();
+      if (dow === 0 || dow === 6) cell.classList.add('weekend');
+
+      var shift = isShift(year, month, d);
+      if (shift) cell.classList.add('shift');
+
+      var key = dateKey(year, month, d);
+
+      var html = '<div class="day-num">' + d + '</div>';
+      if (shift) {
+        html += '<div class="cross">✕</div>';
+        html += '<div class="shift-time">' + escapeHtml(state.shiftTime) + '</div>';
+      }
+      if (state.notes[key]) {
+        html += '<div class="note-dot"></div>';
+      }
+
+      cell.innerHTML = html;
+
+      (function(yy, mm, dd) {
+        cell.addEventListener('click', function() {
+          onCellClick(yy, mm, dd);
+        });
+      })(year, month, d);
+
+      gridEl.appendChild(cell);
+    }
+  }
+
+  var pendingCell = null;
+
+  function onCellClick(y, m, d) {
+    var shift = isShift(y, m, d);
+    if (shift) {
+      openNoteModal(y, m, d);
+    } else {
+      pendingCell = { y: y, m: m, d: d };
+      document.getElementById('confirmTitle').textContent = 'Поставить смену?';
+      document.getElementById('confirmText').textContent =
+        'День ' + d + ' ' + MONTHS[m].toLowerCase() + ' — поставить смену?';
+      document.getElementById('confirmOk').textContent = 'Поставить';
+      document.getElementById('confirmOverlay').classList.add('active');
+    }
+  }
+
+  document.getElementById('confirmCancel').addEventListener('click', function() {
+    document.getElementById('confirmOverlay').classList.remove('active');
+    pendingCell = null;
+  });
+
+  document.getElementById('confirmOk').addEventListener('click', function() {
+    if (pendingCell) {
+      setOverride(pendingCell.y, pendingCell.m, pendingCell.d, true);
+      render();
+    }
+    document.getElementById('confirmOverlay').classList.remove('active');
+    pendingCell = null;
+  });
+
+  var noteCell = null;
+
+  function openNoteModal(y, m, d) {
+    noteCell = { y: y, m: m, d: d };
+    var key = dateKey(y, m, d);
+    document.getElementById('noteTitle').textContent =
+      d + ' ' + MONTHS[m].toLowerCase() + ' — заметки';
+    document.getElementById('noteTextarea').value = state.notes[key] || '';
+
+    var toggle = document.getElementById('shiftToggle');
+    toggle.classList.add('on');
+
+    document.getElementById('noteOverlay').classList.add('active');
+  }
+
+  document.getElementById('shiftToggle').addEventListener('click', function() {
+    var toggle = this;
+    toggle.classList.toggle('on');
+    if (!toggle.classList.contains('on') && noteCell) {
+      setOverride(noteCell.y, noteCell.m, noteCell.d, false);
+      saveNoteIfAny();
+      document.getElementById('noteOverlay').classList.remove('active');
+      noteCell = null;
+      render();
+    }
+  });
+
+  function saveNoteIfAny() {
+    if (!noteCell) return;
+    var key = dateKey(noteCell.y, noteCell.m, noteCell.d);
+    var text = document.getElementById('noteTextarea').value.trim();
+    if (text) {
+      state.notes[key] = text;
+    } else {
+      delete state.notes[key];
+    }
+    saveState();
+  }
+
+  document.getElementById('noteClose').addEventListener('click', function() {
+    saveNoteIfAny();
+    document.getElementById('noteOverlay').classList.remove('active');
+    noteCell = null;
+    render();
+  });
+
+  document.getElementById('noteSave').addEventListener('click', function() {
+    saveNoteIfAny();
+    document.getElementById('noteOverlay').classList.remove('active');
+    noteCell = null;
+    render();
+  });
+
+  document.getElementById('noteOverlay').addEventListener('click', function(e) {
+    if (e.target === this) {
+      saveNoteIfAny();
+      this.classList.remove('active');
+      noteCell = null;
+      render();
+    }
+  });
+  document.getElementById('confirmOverlay').addEventListener('click', function(e) {
+    if (e.target === this) {
+      this.classList.remove('active');
+      pendingCell = null;
+    }
+  });
+
+  document.getElementById('prevMonth').addEventListener('click', function() {
+    state.viewMonth--;
+    if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+    render();
+  });
+  document.getElementById('nextMonth').addEventListener('click', function() {
+    state.viewMonth++;
+    if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+    render();
+  });
+
+  var scheduleInput = document.getElementById('scheduleInput');
+  var timeInput = document.getElementById('timeInput');
+  var cycleStartInput = document.getElementById('cycleStartInput');
+
+  scheduleInput.addEventListener('change', function() {
+    var v = scheduleInput.value.trim();
+    if (parseSchedule(v)) {
+      state.schedule = v;
+      saveState();
+      render();
+    } else {
+      alert('Неверный формат. Используй X/Y, например 1/3');
+      scheduleInput.value = state.schedule;
+    }
+  });
+
+  timeInput.addEventListener('change', function() {
+    state.shiftTime = timeInput.value.trim() || '10-10';
+    saveState();
+    render();
+  });
+
+  cycleStartInput.addEventListener('change', function() {
+    var v = cycleStartInput.value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+      state.cycleStart = v;
+      saveState();
+      render();
+    } else {
+      alert('Неверный формат даты. Используй YYYY-MM-DD, например 2025-12-18');
+      cycleStartInput.value = state.cycleStart;
+    }
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', function() {
+    var data = {
+      schedule: state.schedule,
+      shiftTime: state.shiftTime,
+      cycleStart: state.cycleStart,
+      overrides: state.overrides,
+      notes: state.notes
+    };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'shift-calendar-' + new Date().toISOString().slice(0,10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('importBtn').addEventListener('click', function() {
+    document.getElementById('importFile').click();
+  });
+
+  document.getElementById('importFile').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      try {
+        var data = JSON.parse(ev.target.result);
+        if (data.schedule) state.schedule = data.schedule;
+        if (data.shiftTime) state.shiftTime = data.shiftTime;
+        if (data.cycleStart) state.cycleStart = data.cycleStart;
+        if (data.overrides) state.overrides = data.overrides;
+        if (data.notes) state.notes = data.notes;
+        saveState();
+        scheduleInput.value = state.schedule;
+        timeInput.value = state.shiftTime;
+        cycleStartInput.value = state.cycleStart;
+        render();
+        alert('Импорт выполнен');
+      } catch (err) {
+        alert('Ошибка импорта: неверный JSON');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  function init() {
+    loadState();
+    if (!state.cycleStart) {
+      state.cycleStart = '2025-12-18';
+      saveState();
+    }
+    scheduleInput.value = state.schedule;
+    timeInput.value = state.shiftTime;
+    cycleStartInput.value = state.cycleStart;
+    render();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+})();
+</script>
+</body>
+</html>
